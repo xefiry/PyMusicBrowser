@@ -1,6 +1,6 @@
 import enum
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QLoggingCategory, QUrl
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from .. import database
@@ -20,6 +20,9 @@ class State(enum.StrEnum):
 
 class Player:
     def __init__(self) -> None:
+        # disable logging for qt.multimedia
+        QLoggingCategory.setFilterRules("qt.multimedia.*.info=false")
+
         self.playlist = Playlist()
         self.is_playing: bool = False
 
