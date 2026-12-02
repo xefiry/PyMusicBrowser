@@ -137,7 +137,7 @@
       </property>
       <layout class="QHBoxLayout" name="horizontalLayout">
        <item>
-        <widget class="QPushButton" name="button_prev">
+        <widget class="QPushButton" name="prev_button">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -159,7 +159,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="button_play">
+        <widget class="QPushButton" name="play_button">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -181,7 +181,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="button_next">
+        <widget class="QPushButton" name="next_button">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -203,7 +203,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="button_stop">
+        <widget class="QPushButton" name="stop_button">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -225,7 +225,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QPushButton" name="button_volume">
+        <widget class="QPushButton" name="volume_button">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -247,7 +247,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QSlider" name="slider_volume">
+        <widget class="QSlider" name="volume_slider">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
@@ -278,7 +278,7 @@
         </widget>
        </item>
        <item>
-        <widget class="QLabel" name="label_volume">
+        <widget class="QLabel" name="volume_label">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
            <horstretch>0</horstretch>
@@ -298,15 +298,32 @@
        </item>
        <item>
         <widget class="QSlider" name="time_slider">
+         <property name="maximum">
+          <number>0</number>
+         </property>
          <property name="orientation">
           <enum>Qt::Orientation::Horizontal</enum>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QLabel" name="time_label">
+        <widget class="QLabel" name="time_current_label">
          <property name="text">
-          <string>0:00 / 0:00</string>
+          <string>0:00</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="time_separator_label">
+         <property name="text">
+          <string>/</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="time_total_label">
+         <property name="text">
+          <string>0:00</string>
          </property>
         </widget>
        </item>
@@ -328,11 +345,11 @@
     <property name="title">
      <string>File</string>
     </property>
-    <addaction name="action_rescan"/>
+    <addaction name="rescan_action"/>
    </widget>
    <addaction name="menu_file"/>
   </widget>
-  <action name="action_rescan">
+  <action name="rescan_action">
    <property name="text">
     <string>Rescan database</string>
    </property>

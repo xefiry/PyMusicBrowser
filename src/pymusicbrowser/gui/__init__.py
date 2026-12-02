@@ -2,6 +2,7 @@ import sys
 
 from PySide6 import QtWidgets
 
+from ..player import Player
 from .main_window import MainWindow
 
 # TODO Add mini player
@@ -12,6 +13,9 @@ def start() -> None:
     app = QtWidgets.QApplication(sys.argv)
 
     mw = MainWindow()
+    player = Player(mw)
+
+    mw.set_player(player)
     mw.show()
 
     rv = app.exec()

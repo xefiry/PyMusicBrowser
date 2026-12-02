@@ -1,3 +1,10 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..gui.main_window import MainWindow
+
 import enum
 
 from PySide6.QtCore import QLoggingCategory, QUrl
@@ -19,26 +26,22 @@ class State(enum.StrEnum):
 
 
 class Player:
-    def __init__(self) -> None:
+    def __init__(self, gui: MainWindow) -> None:
+        self.gui = gui
+
         # disable logging for qt.multimedia
         QLoggingCategory.setFilterRules("qt.multimedia.*.info=false")
 
         self.playlist = Playlist()
-        self.is_playing: bool = False
-
         self.state: State = State.STOP
-        self.cur_pos: int = 0
-        self.volume: int = 100
 
         # TODO: suppress qt.multimedia.ffmpeg logs (with ["QT_LOGGING_RULES"] = "qt.multimedia.ffmpeg*=false" ?)
         self.audio_output = QAudioOutput()
         self.audio_engine = QMediaPlayer()
         self.audio_engine.setAudioOutput(self.audio_output)
 
-        # TODO: WIP
-        # self.audio_engine.positionChanged.connect(lambda x: print(f"positionChanged {x}"))
-        # self.audio_engine.durationChanged.connect(lambda x: print(f"durationChanged {x}"))
-        # self.audio_engine.sourceChanged.connect(lambda x: print(f"sourceChanged {x}"))
+        self.audio_engine.positionChanged.connect(self.gui.set_time_current)
+        self.audio_engine.durationChanged.connect(self.gui.set_time_total)
         self.audio_engine.mediaStatusChanged.connect(self.on_status_changed)
 
     def load_music(self) -> None:
@@ -48,7 +51,6 @@ class Player:
 
         if song is not None:
             self.audio_engine.setSource(QUrl.fromLocalFile(song.file_path))
-            self.cur_pos = 0
             if self.state != State.STOP:
                 self.audio_engine.play()
 
@@ -100,11 +102,7 @@ class Player:
             self.audio_engine.stop()
 
     def seek(self, time: int) -> None:
-        if self.playlist.get_current() is None or self.state == State.STOP:
-            return
-
-        self.audio_engine.setPosition(time * 1000)
-        self.cur_pos = time
+        self.audio_engine.setPosition(time)
 
     def quit(self) -> None:
         self.playlist.save()
@@ -127,12 +125,8 @@ class Player:
 
         return (cur_time, total_time)
 
-    def get_volume(self) -> int:
-        return self.volume
-
-    def set_volume(self, volume: int) -> None:
-        self.volume = volume
-        self.audio_output.setVolume(volume / 100)
+    def set_volume(self, volume: float) -> None:
+        self.audio_output.setVolume(volume)
 
     def get_song_list(self) -> tuple[list[Song], int]:
         """Get the current song list.
