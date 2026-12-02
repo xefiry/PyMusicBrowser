@@ -1,15 +1,29 @@
 from __future__ import annotations
 
+import base64
 from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QTimer
 
 from pymusicbrowser.player import State
 
 if TYPE_CHECKING:
     from ..player import Player
 
+from PySide6 import QtGui
 from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QLabel, QMainWindow, QPushButton, QSlider
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QPushButton,
+    QSlider,
+    QSystemTrayIcon,
+    QWidget,
+)
 
+from .. import database
 from ..database.setting import Key, Setting
 from .utils import get_child, load_widget_from_file, s_to_t
 
@@ -29,27 +43,35 @@ ICON = {
 }
 
 
-class MainWindow:
+class MainWindow(QMainWindow):
     def __init__(self) -> None:
+        super().__init__()
+
         # Load UI
-        self.ui = load_widget_from_file(
-            "src/pymusicbrowser/gui/main_window.ui", QMainWindow
+        self.setCentralWidget(
+            load_widget_from_file("src/pymusicbrowser/gui/main_widget.ui", QWidget)
         )
 
-        self.rescan_action = get_child(self.ui, QAction, "rescan_action")
-        self.rescan_action.triggered.connect(self.do_scan)
+        self.setWindowIcon(ICON["main"])
+        self.setWindowTitle("PyMusicBrowser")
 
-        self.prev_button = get_child(self.ui, QPushButton, "prev_button")
-        self.play_button = get_child(self.ui, QPushButton, "play_button")
-        self.next_button = get_child(self.ui, QPushButton, "next_button")
-        self.stop_button = get_child(self.ui, QPushButton, "stop_button")
-        self.volume_button = get_child(self.ui, QPushButton, "volume_button")
-        self.volume_slider = get_child(self.ui, QSlider, "volume_slider")
-        self.volume_label = get_child(self.ui, QLabel, "volume_label")
-        self.time_slider = get_child(self.ui, QSlider, "time_slider")
+        # Menu bar
+        self.menu_file = self.menuBar().addMenu("File")
+        self.action_rescan = QAction("Rescan database", self)
+        self.menu_file.addAction(self.action_rescan)
 
-        self.time_current_label = get_child(self.ui, QLabel, "time_current_label")
-        self.time_total_label = get_child(self.ui, QLabel, "time_total_label")
+        # Controls
+
+        self.prev_button = get_child(self, QPushButton, "prev_button")
+        self.play_button = get_child(self, QPushButton, "play_button")
+        self.next_button = get_child(self, QPushButton, "next_button")
+        self.stop_button = get_child(self, QPushButton, "stop_button")
+        self.volume_button = get_child(self, QPushButton, "volume_button")
+        self.volume_slider = get_child(self, QSlider, "volume_slider")
+        self.volume_label = get_child(self, QLabel, "volume_label")
+        self.time_slider = get_child(self, QSlider, "time_slider")
+        self.time_current_label = get_child(self, QLabel, "time_current_label")
+        self.time_total_label = get_child(self, QLabel, "time_total_label")
 
         self.prev_button.setIcon(ICON["prev"])
         self.play_button.setIcon(ICON["play"])
@@ -57,19 +79,116 @@ class MainWindow:
         self.stop_button.setIcon(ICON["stop"])
         self.volume_button.setIcon(ICON["volMedium"])
 
-        self.volume = int(Setting.get_value(Key.VOLUME, "50"))
-        self.muted = Setting.get_value(Key.VOLUME_MUTED, "False") == "True"
-
-    def set_player(self, player: Player) -> None:
-        self.player = player
-
         self.play_button.pressed.connect(self.do_play_pause)
-        self.prev_button.pressed.connect(self.player.previous)
-        self.next_button.pressed.connect(self.player.next)
+        self.prev_button.pressed.connect(self.do_previous)
+        self.next_button.pressed.connect(self.do_next)
         self.stop_button.pressed.connect(self.do_stop)
         self.volume_button.pressed.connect(self.do_mute_volume)
         self.volume_slider.valueChanged.connect(self.do_change_volume)
         self.time_slider.valueChanged.connect(self.do_change_time)
+
+        # Tray icon/menu
+
+        self.menu = QMenu()
+        actions = [
+            ("Play/Pause", "play", self.do_play_pause),
+            ("Previous song", "prev", self.do_previous),
+            ("Next song", "next", self.do_next),
+            ("Stop", "stop", self.do_stop),
+            ("Quit", "quit", self.quit),
+        ]
+
+        for text, icon_key, slot in actions:
+            action = QAction(text, self, icon=ICON[icon_key])
+            action.triggered.connect(slot)
+            self.menu.addAction(action)
+
+        self.tray = QSystemTrayIcon(ICON["main"], self, visible=True)
+        self.tray.setContextMenu(self.menu)
+        self.tray.activated.connect(self.do_handle_tray_click)
+
+        # Timer for the double click on the tray icon
+        self.tray_timer = QTimer()
+        self.tray_timer.setSingleShot(True)
+        self.tray_timer.setInterval(
+            QApplication.styleHints().mouseDoubleClickInterval()
+        )
+
+        # Keyboard shortcuts
+
+        # TODO Add mouse prev/next for prev/next song
+        for shortcut, action in [
+            (" ", self.do_play_pause),
+            ("<", self.do_previous),
+            (">", self.do_next),
+            ("ctrl + s", self.do_stop),
+            # ("ctrl + q", self.browser.do_queue_selected),
+            # ("ctrl + l", self.browser.do_focus_playing_song),
+            # ("ctrl + f", self.browser.do_focus_search_bar),
+            ("ctrl + m", self.do_toggle_tray),
+        ]:
+            tmp = QtGui.QShortcut(self)
+            tmp.setKey(shortcut)
+            tmp.activated.connect(action)
+
+        # Function calls
+
+        if not database.has_songs():
+            self.do_scan()
+
+        # Settings / Status restore
+        self.volume = int(Setting.get_value(Key.VOLUME, "50"))
+        self.muted = Setting.get_value(Key.VOLUME_MUTED, "False") == "True"
+        geometry = Setting.get_value(Key.UI_GEOMETRY)
+        state = Setting.get_value(Key.UI_STATE)
+
+        if geometry != "":
+            self.restoreGeometry(base64.b64decode(geometry.encode("utf-8")))
+        if state != "":
+            self.restoreState(base64.b64decode(state.encode("utf-8")))
+
+    def quit(self) -> None:
+        self.show()
+        self.close()
+
+    def closeEvent(self, event):
+        self.player.quit()
+
+        # get current geometry/state as utf-8 str
+        geometry = base64.b64encode(self.saveGeometry().data()).decode("utf-8")
+        state = base64.b64encode(self.saveState().data()).decode("utf-8")
+
+        # and save them in settings
+        Setting.upsert(Key.UI_GEOMETRY, geometry)
+        Setting.upsert(Key.UI_STATE, state)
+
+        QWidget.closeEvent(self, event)
+
+    def do_handle_tray_click(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        match reason:
+            case QSystemTrayIcon.ActivationReason.Trigger:
+                if self.tray_timer.isActive():
+                    self.tray_timer.stop()
+                    self.do_toggle_tray()
+                else:
+                    self.tray_timer.start()
+
+            case QSystemTrayIcon.ActivationReason.DoubleClick:
+                self.tray_timer.stop()
+                self.do_toggle_tray()
+
+            case QSystemTrayIcon.ActivationReason.MiddleClick:
+                self.do_play_pause()
+
+    def do_toggle_tray(self) -> None:
+        self.setVisible(not self.isVisible())
+
+        # if visible, make sure it is in foreground
+        if self.isVisible():
+            self.activateWindow()
+
+    def set_player(self, player: Player) -> None:
+        self.player = player
 
         # set mute & volume only when we have the player loaded
         self.set_volume(self.volume, self.muted)
@@ -88,6 +207,12 @@ class MainWindow:
         self.play_button.setIcon(ICON["play"])
 
         self.time_slider.setEnabled(False)
+
+    def do_previous(self) -> None:
+        self.player.previous()
+
+    def do_next(self) -> None:
+        self.player.next()
 
     def set_time_current(self, time: int) -> None:
         _time = int(time / 1000)
@@ -141,9 +266,6 @@ class MainWindow:
     def do_change_time(self) -> None:
         time = self.time_slider.value() * 1000
         self.player.seek(time)
-
-    def show(self) -> None:
-        self.ui.show()
 
     def do_scan(self) -> None:
         # TODO: write this
