@@ -3,22 +3,6 @@ from PySide6.QtWidgets import QMainWindow, QPushButton
 
 from .utils import get_child, load_widget_from_file
 
-"""
-- main_window: QMainWindow
-  - main_widget: QWidget
-    - top_widget: QWidget
-      - navigation: QWidget
-      - browser: QWidget
-      - side_widget: QWidget
-        - playlist: QWidget
-        - song_info: QWidget
-    - controls: QWidget
-  - menu_bar: QMenuBar
-    - menu_file: QMenu
-      - action_rescan: QAction
-"""
-
-
 ICON = {
     "main": QIcon.fromTheme(QIcon.ThemeIcon.AudioCard),
     "quit": QIcon.fromTheme(QIcon.ThemeIcon.ApplicationExit),
